@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'" />
+  <title>打开川对话</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #f6f7f9;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 22px 24px;
+      box-shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #4b5563;
+    }
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #10b981;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      margin: 12px 0 14px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: #374151;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #111827;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hint {
+      margin: 0 0 18px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #6b7280;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #111827;
+      color: #ffffff;
+      border: 1px solid #111827;
+    }
+    .btn-primary:hover { background: #1f2937; }
+    .btn-secondary {
+      background: #ffffff;
+      color: #374151;
+      border: 1px solid #d1d5db;
+    }
+    .btn-secondary:hover { background: #f3f4f6; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>川 · 对话直达</span>
+    </div>
+    <h1 id="heading">正在唤起「川」桌面端...</h1>
+    <div id="meta-box" class="meta hidden">
+      <span>对话 ID</span>
+      <span id="tid-text" class="mono"></span>
+    </div>
+    <p id="hint" class="hint">
+      首次打开请在浏览器弹窗勾选「始终允许打开 川」，之后点击文档链接即可直接跳转。
+    </p>
+    <div id="actions" class="actions hidden">
+      <a id="btn-app" class="btn btn-primary" href="#">重新唤起「川」</a>
+      <a id="btn-web" class="btn btn-secondary" href="#">改用本机网页打开</a>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var VALID_ID = /^[a-zA-Z0-9._-]{1,160}$/;
+      function extractTarget() {
+        var rawHash = (window.location.hash || "").replace(/^#/, "").trim();
+        var searchParams = new URLSearchParams(window.location.search || "");
+        var hashPath = rawHash;
+        var hashQuery = "";
+        var qIdx = rawHash.indexOf("?");
+        if (qIdx >= 0) {
+          hashPath = rawHash.slice(0, qIdx);
+          hashQuery = rawHash.slice(qIdx + 1);
+        }
+        var hashParams = new URLSearchParams(hashQuery);
+        var cleanHash = hashPath.replace(/^\/+/, "").replace(/^(?:thread|t)\//i, "");
+        var candidate =
+          cleanHash ||
+          (hashParams.get("thread") || hashParams.get("t") || "").trim() ||
+          (searchParams.get("thread") || searchParams.get("t") || "").trim();
+        try { candidate = decodeURIComponent(candidate); } catch (e) {}
+        var projectId = (hashParams.get("project") || searchParams.get("project") || "").trim();
+        var groupId = (hashParams.get("group") || searchParams.get("group") || "").trim();
+        return {
+          threadId: VALID_ID.test(candidate) ? candidate : "",
+          projectId: projectId,
+          groupId: groupId
+        };
+      }
+
+      var target = extractTarget();
+      var heading = document.getElementById("heading");
+      var hint = document.getElementById("hint");
+      var metaBox = document.getElementById("meta-box");
+      var tidText = document.getElementById("tid-text");
+      var actions = document.getElementById("actions");
+      var btnApp = document.getElementById("btn-app");
+      var btnWeb = document.getElementById("btn-web");
+
+      if (!target.threadId) {
+        heading.textContent = "未识别到有效的对话链接";
+        hint.textContent = "请检查链接末尾是否包含完整的对话 ID（例如 #01a2b66c-...）。";
+        return;
+      }
+
+      var qp = new URLSearchParams();
+      if (target.projectId) qp.set("project", target.projectId);
+      if (target.groupId) qp.set("group", target.groupId);
+      var suffix = qp.toString() ? "?" + qp.toString() : "";
+      var encodedId = encodeURIComponent(target.threadId);
+      var appUrl = "chuan://thread/" + encodedId + suffix;
+      var webUrl = "http://127.0.0.1:4318/thread/" + encodedId + suffix;
+
+      tidText.textContent = target.threadId;
+      metaBox.classList.remove("hidden");
+      btnApp.href = appUrl;
+      btnWeb.href = webUrl;
+      actions.classList.remove("hidden");
+
+      window.location.href = appUrl;
+    })();
+  </script>
+</body>
+</html>
